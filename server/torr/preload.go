@@ -363,7 +363,43 @@ func (t *Torrent) DownloadFileByIndex(index int) {
 
 	log.TLogln("AutoDownload start:", file.DisplayPath(), t.Hash().HexString())
 	t.AddExpiredTime(time.Hour * 24) // keep torrent alive during download
-	file.Download()
+
+	// Walk the file sequentially via a reader instead of file.Download(), which
+	// marks every piece Normal priority at once and lets anacrolix pull them
+	// out of order from many peers concurrently. On HDD-backed storage that
+	// means concurrent random-order piece writes ("seek thrashing") that can
+	// hold the torrent client busy long enough to stall unrelated requests
+	// (e.g. the /torrents list). Reading start-to-end keeps writes in piece
+	// order, same as SequentialPreload/Preload.
+	reader := file.NewReader()
+	if reader == nil {
+		log.TLogln("AutoDownload: null reader for", file.DisplayPath())
+		return
+	}
+	defer reader.Close()
+	reader.SetResponsive()
+	reader.SetReadahead(t.Info().PieceLength * 4)
+
+	tmp := make([]byte, 32768)
+	for {
+		t.muTorrent.Lock()
+		closed = t.Stat == state.TorrentClosed
+		t.muTorrent.Unlock()
+		if closed {
+			log.TLogln("AutoDownload cancelled: torrent closed", file.DisplayPath())
+			return
+		}
+
+		_, err := reader.Read(tmp)
+		if err != nil {
+			if err != io.EOF {
+				log.TLogln("AutoDownload read error:", err, file.DisplayPath())
+			}
+			break
+		}
+	}
+
+	log.TLogln("AutoDownload complete:", file.DisplayPath(), t.Hash().HexString())
 }
 
 func (t *Torrent) findFileIndex(index int) *torrent.File {

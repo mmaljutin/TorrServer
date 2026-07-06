@@ -170,7 +170,11 @@ func (t *Torrent) watch() {
 	for {
 		select {
 		case <-t.progressTicker.C:
-			go t.progressEvent()
+			// Run synchronously: if a previous tick is still blocked (e.g. on
+			// muTorrent contention from heavy disk I/O), overlapping goroutines
+			// would race on lastTimeSpeed/BytesReadUsefulData and produce
+			// garbage speed values. A slow tick just gets skipped instead.
+			t.progressEvent()
 		case <-t.closed:
 			return
 		}
@@ -193,11 +197,19 @@ func (t *Torrent) progressEvent() {
 		deltaUpBytes := st.BytesWritten.Int64() - t.BytesWrittenData
 		deltaTime := time.Since(t.lastTimeSpeed).Seconds()
 
-		t.DownloadSpeed = float64(deltaDlBytes) / deltaTime
-		t.UploadSpeed = float64(deltaUpBytes) / deltaTime
+		// deltaTime can be ~0 if this tick raced with the previous one; skip
+		// the speed update rather than dividing by a near-zero value.
+		if deltaTime > 0 {
+			t.DownloadSpeed = float64(deltaDlBytes) / deltaTime
+			t.UploadSpeed = float64(deltaUpBytes) / deltaTime
+		}
 
 		t.BytesReadUsefulData = st.BytesRead.Int64()
 		t.BytesWrittenData = st.BytesWritten.Int64()
+		// Updated under the same lock and from the same snapshot as the byte
+		// counters above, so concurrent ticks can no longer see a mismatched
+		// (lastTimeSpeed, BytesReadUsefulData) pair.
+		t.lastTimeSpeed = time.Now()
 
 		if t.cache != nil {
 			t.PreloadedBytes = t.cache.GetState().Filled
@@ -208,7 +220,6 @@ func (t *Torrent) progressEvent() {
 	}
 	t.muTorrent.Unlock()
 
-	t.lastTimeSpeed = time.Now()
 	t.updateRA()
 }
 
