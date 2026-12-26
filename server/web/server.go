@@ -62,6 +62,7 @@ func Start() {
 		os.Exit(1)                              // return
 	}
 	rutor.Start()
+	go torr.ResumeDownloads()
 
 	gin.SetMode(gin.ReleaseMode)
 

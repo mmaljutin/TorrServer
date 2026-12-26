@@ -69,8 +69,19 @@ const Torrent = ({ torrent, isSelected, onToggleSelect }) => {
   const deleteTorrent = () => axios.post(torrentsHost(), { action: 'rem', hash })
   const toggleKeepFiles = () => {
     const newVal = !keepFiles
+    // eslint-disable-next-line no-alert
+    if (!newVal && !window.confirm(t('KeepFilesConfirm'))) return
     setKeepFiles(newVal)
-    axios.post(torrentsHost(), { action: 'set', hash, keep_files: newVal })
+    // "set" overwrites these too, so send them back unchanged
+    const { title: savedTitle, poster: savedPoster, category } = torrent
+    axios.post(torrentsHost(), {
+      action: 'set',
+      hash,
+      title: savedTitle,
+      poster: savedPoster,
+      category,
+      keep_files: newVal,
+    })
   }
 
   const cachedPercent = torrentSize > 0 && loadedSize > 0 ? Math.round((loadedSize / torrentSize) * 100) : 0
@@ -130,9 +141,9 @@ const Torrent = ({ torrent, isSelected, onToggleSelect }) => {
         </TorrentCardPoster>
 
         <TorrentCardButtons>
-          <StyledButton onClick={toggleKeepFiles} title={t('KeepFiles')}>
+          <StyledButton onClick={toggleKeepFiles} title={t(keepFiles ? 'KeepFilesOn' : 'KeepFiles')}>
             {keepFiles ? <StarIcon style={{ color: '#FFD700' }} /> : <StarBorderIcon />}
-            <span>{t('KeepFiles')}</span>
+            <span>{t(keepFiles ? 'KeepFilesOn' : 'KeepFiles')}</span>
           </StyledButton>
 
           <StyledButton onClick={openDetailedInfo}>

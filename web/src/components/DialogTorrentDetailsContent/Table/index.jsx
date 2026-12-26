@@ -6,6 +6,7 @@ import CopyToClipboard from 'react-copy-to-clipboard'
 import { useTranslation } from 'react-i18next'
 
 import VideoPlayer from '../../VideoPlayer'
+import useDownloads from './useDownloads'
 import { TableStyle, ShortTableWrapper, ShortTable } from './style'
 
 const { memo, useState } = require('react')
@@ -20,26 +21,39 @@ const Table = memo(
     const { t } = useTranslation()
     const [isSupported, setIsSupported] = useState(true)
     const preloadBuffer = fileId => fetch(`${streamHost()}?link=${hash}&index=${fileId}&preload`)
-    const [queued, setQueued] = useState({})
-    const downloadFile = fileId => {
-      const key = `${hash}:${fileId}`
-      setQueued(prev => ({ ...prev, [key]: true }))
-      const reset = () => setQueued(prev => ({ ...prev, [key]: false }))
-      fetch(`${streamHost()}?link=${hash}&index=${fileId}&download`)
-        .then(res => !res.ok && reset())
-        .catch(reset)
+    const { downloads, speed, startDownload, stopDownload } = useDownloads(hash)
+    const downloadButton = fileId => {
+      const state = downloads[fileId]?.state
+      if (state === 'done') return null
+      const active = state === 'queued' || state === 'downloading'
+      return (
+        <Button
+          onClick={() => (active ? stopDownload(fileId) : startDownload(fileId))}
+          variant={active ? 'contained' : 'outlined'}
+          color={active ? 'secondary' : 'primary'}
+          size='small'
+        >
+          {t(active ? 'StopDownload' : 'DownloadFile')}
+        </Button>
+      )
     }
-    const downloadButton = fileId => (
-      <Button
-        onClick={() => downloadFile(fileId)}
-        disabled={!!queued[`${hash}:${fileId}`]}
-        variant='outlined'
-        color='primary'
-        size='small'
-      >
-        {t(queued[`${hash}:${fileId}`] ? 'DownloadQueued' : 'DownloadFile')}
-      </Button>
-    )
+    const downloadStatus = fileId => {
+      const file = downloads[fileId]
+      if (!file) return null
+      const { state, completed, length } = file
+      const percent = length > 0 ? Math.floor((completed / length) * 100) : 0
+      let text
+      if (state === 'done') text = `✓ ${t('OnDisk')}`
+      else if (state === 'queued') text = `${t('DownloadQueued')} · ${percent}%`
+      else if (state === 'downloading') {
+        text = `${t('Downloading')} ${percent}%`
+        if (speed > 0) {
+          const minutes = Math.ceil((length - completed) / speed / 60)
+          text += ` · ${(speed / 1e6).toFixed(1)} ${t('MBperSec')} · ~${minutes} ${t('MinutesShort')}`
+        }
+      } else text = percent > 0 ? `${t('PartlyDownloaded')} ${percent}%` : t('NotDownloaded')
+      return <div style={{ fontSize: '0.85em', fontWeight: 700, marginTop: 2 }}>{text}</div>
+    }
     const getFileLink = (path, id) =>
       `${streamHost()}/${encodeURIComponent(path.split('\\').pop().split('/').pop())}?link=${hash}&index=${id}&play`
     const fileHasEpisodeText = !!playableFileList?.find(({ path }) => ptt.parse(path).episode)
@@ -99,7 +113,10 @@ const Table = memo(
                         />
                       </td>
                     )}
-                    <td data-label='name'>{shouldDisplayFullFileName ? path : title}</td>
+                    <td data-label='name'>
+                      {shouldDisplayFullFileName ? path : title}
+                      {downloadStatus(id)}
+                    </td>
                     {fileHasSeasonText && seasonAmount?.length === 1 && <td data-label='season'>{season}</td>}
                     {fileHasEpisodeText && <td data-label='episode'>{episode}</td>}
                     {fileHasResolutionText && <td data-label='resolution'>{resolution}</td>}
@@ -184,7 +201,10 @@ const Table = memo(
                         onChange={() => onFileToggle(id)}
                       />
                     )}
-                    <div className='short-table-name'>{shouldDisplayFullFileName ? path : title}</div>
+                    <div className='short-table-name'>
+                      {shouldDisplayFullFileName ? path : title}
+                      {downloadStatus(id)}
+                    </div>
                   </div>
                   <div className='short-table-data'>
                     {isViewed && (

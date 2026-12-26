@@ -12,7 +12,6 @@ import (
 	"server/log"
 	"server/settings"
 	"server/torr/state"
-	"server/torr/storage/torrstor"
 	utils2 "server/utils"
 
 	"github.com/anacrolix/torrent"
@@ -317,100 +316,6 @@ func (t *Torrent) SequentialPreload() {
 	}
 
 	log.TLogln("SequentialPreload complete:", t.Hash().HexString())
-}
-
-// DownloadFileByIndex starts downloading the entire file at the given index to disk.
-// Called when AutoDownload is enabled and a file is opened for streaming, or on
-// an explicit /stream?download request. Files of one torrent are downloaded one
-// after another; repeated calls for a queued or running file are ignored.
-func (t *Torrent) DownloadFileByIndex(index int) {
-	if _, busy := t.downloading.LoadOrStore(index, struct{}{}); busy {
-		return
-	}
-	defer t.downloading.Delete(index)
-
-	t.AddExpiredTime(time.Hour * 24) // keep torrent alive while queued
-	t.muDownload.Lock()
-	defer t.muDownload.Unlock()
-
-	t.muTorrent.Lock()
-	closed := t.Stat == state.TorrentClosed
-	t.muTorrent.Unlock()
-	if closed || t.Torrent == nil {
-		return
-	}
-	file := t.findFileIndex(index)
-	if file == nil {
-		log.TLogln("AutoDownload: file not found index", index, t.Hash().HexString())
-		return
-	}
-
-	// Disk-space guard: don't start a full download that would fill the disk.
-	var completed int64
-	for _, ps := range file.State() {
-		if ps.Complete {
-			completed += ps.Bytes
-		}
-	}
-	remaining := file.Length() - completed
-	if remaining > 0 {
-		free := torrstor.FreeSpace(settings.BTsets.TorrentsSavePath)
-		if free >= 0 && free-remaining < diskFreeReserve {
-			log.TLogln("AutoDownload skipped: not enough free disk for", file.DisplayPath(),
-				"need:", utils2.Format(float64(remaining)), "free:", utils2.Format(float64(free)))
-			return
-		}
-	}
-
-	// Pin the torrent so downloaded pieces persist on disk and are never evicted by
-	// the LRU cache — otherwise a file larger than the cache re-downloads forever.
-	if !t.KeepFiles {
-		t.KeepFiles = true
-		if t.cache != nil {
-			t.cache.SetKeepFiles(true)
-		}
-		AddTorrentDB(t)
-	}
-
-	log.TLogln("AutoDownload start:", file.DisplayPath(), t.Hash().HexString())
-	t.AddExpiredTime(time.Hour * 24) // keep torrent alive during download
-
-	// Walk the file sequentially via a reader instead of file.Download(), which
-	// marks every piece Normal priority at once and lets anacrolix pull them
-	// out of order from many peers concurrently. On HDD-backed storage that
-	// means concurrent random-order piece writes ("seek thrashing") that can
-	// hold the torrent client busy long enough to stall unrelated requests
-	// (e.g. the /torrents list). Reading start-to-end keeps writes in piece
-	// order, same as SequentialPreload/Preload.
-	reader := file.NewReader()
-	if reader == nil {
-		log.TLogln("AutoDownload: null reader for", file.DisplayPath())
-		return
-	}
-	defer reader.Close()
-	reader.SetResponsive()
-	reader.SetReadahead(t.Info().PieceLength * 4)
-
-	tmp := make([]byte, 32768)
-	for {
-		t.muTorrent.Lock()
-		closed = t.Stat == state.TorrentClosed
-		t.muTorrent.Unlock()
-		if closed {
-			log.TLogln("AutoDownload cancelled: torrent closed", file.DisplayPath())
-			return
-		}
-
-		_, err := reader.Read(tmp)
-		if err != nil {
-			if err != io.EOF {
-				log.TLogln("AutoDownload read error:", err, file.DisplayPath())
-			}
-			break
-		}
-	}
-
-	log.TLogln("AutoDownload complete:", file.DisplayPath(), t.Hash().HexString())
 }
 
 func (t *Torrent) findFileIndex(index int) *torrent.File {

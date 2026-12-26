@@ -69,5 +69,9 @@ func SetupRoute(route gin.IRouter) {
 	// Quick troubleshooting: speed test, external IP, disk, working torrents
 	authorized.GET("/diagnostics", diagnostics)
 
+	// Per-file download state and control
+	authorized.GET("/downloads", downloadStates)
+	authorized.POST("/downloads/stop", stopDownload)
+
 	authorized.GET("/ffp/:hash/:id", ffp)
 }

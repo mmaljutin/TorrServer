@@ -145,7 +145,13 @@ func SetTorrent(hashHex, title, poster, category string, data string, keepFiles 
 			if torr.cache != nil {
 				torr.cache.SetKeepFiles(*keepFiles)
 			}
+			if !*keepFiles {
+				torr.stopAllDownloads()
+			}
 		}
+	}
+	if keepFiles != nil && !*keepFiles {
+		clearPending(hash.HexString())
 	}
 	// update torrent data in DB
 	if torrDb != nil {
@@ -187,6 +193,7 @@ func RemTorrent(hashHex string) {
 		}
 	}
 	RemTorrentDB(hash)
+	clearPending(hash.HexString())
 }
 
 func ListTorrent() []*Torrent {
@@ -251,6 +258,7 @@ func SetSettings(set *sets.BTSets) {
 	bts.Connect()
 	time.Sleep(time.Second * 1)
 	log.TLogln("end set settings")
+	go ResumeDownloads()
 }
 
 func SetDefSettings() {
@@ -268,6 +276,7 @@ func SetDefSettings() {
 	bts.Connect()
 	time.Sleep(time.Second * 1)
 	log.TLogln("end set default settings")
+	go ResumeDownloads()
 }
 
 func dropAllTorrent() {
@@ -292,6 +301,7 @@ func ClearAllCache() int {
 	}
 	for _, h := range hashes {
 		bts.RemoveTorrent(h)
+		clearPending(h.HexString())
 	}
 	if sets.BTsets.UseDisk && sets.BTsets.TorrentsSavePath != "" {
 		entries, _ := os.ReadDir(sets.BTsets.TorrentsSavePath)
