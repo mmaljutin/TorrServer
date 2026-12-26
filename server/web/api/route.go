@@ -66,5 +66,8 @@ func SetupRoute(route gin.IRouter) {
 	// Server-wide traffic counters
 	authorized.GET("/trafficstat", trafficStat)
 
+	// Quick troubleshooting: speed test, external IP, disk, working torrents
+	authorized.GET("/diagnostics", diagnostics)
+
 	authorized.GET("/ffp/:hash/:id", ffp)
 }

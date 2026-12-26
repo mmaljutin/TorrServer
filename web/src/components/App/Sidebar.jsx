@@ -12,6 +12,7 @@ import ClearCache from 'components/ClearCache'
 import AboutDialog from 'components/About'
 import CloseServer from 'components/CloseServer'
 import SearchDialogButton from 'components/Search'
+import Diagnostics from 'components/Diagnostics'
 import { memo } from 'react'
 import CheckIcon from '@material-ui/icons/Check'
 import ClearIcon from '@material-ui/icons/Clear'
@@ -66,6 +67,8 @@ const Sidebar = ({ isDrawerOpen, setIsDonationDialogOpen, isOffline, isLoading, 
 
       <List>
         <SettingsDialog isOffline={isOffline} isLoading={isLoading} />
+
+        <Diagnostics isOffline={isOffline} isLoading={isLoading} />
 
         <AboutDialog />
 
