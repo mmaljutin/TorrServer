@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"server/settings"
+	sets "server/settings"
 	"server/torr"
 	"server/torr/state"
 	"server/torr/storage/torrstor"
@@ -80,8 +80,8 @@ func diagnostics(c *gin.Context) {
 		res["speed_error"] = err.Error()
 	}
 
-	if settings.BTsets.UseDisk {
-		if free := torrstor.FreeSpace(settings.BTsets.TorrentsSavePath); free >= 0 {
+	if sets.BTsets.UseDisk {
+		if free := torrstor.FreeSpace(sets.BTsets.TorrentsSavePath); free >= 0 {
 			res["disk_free"] = free
 		}
 	}
