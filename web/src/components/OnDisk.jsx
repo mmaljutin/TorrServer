@@ -8,6 +8,8 @@ import {
   LinearProgress,
   ListItemIcon,
   ListItemText,
+  MenuItem,
+  Select,
 } from '@material-ui/core'
 import { StyledDialog, StyledMenuButtonWrapper } from 'style/CustomMaterialUiStyles'
 import { Storage as StorageIcon } from '@material-ui/icons'
@@ -21,6 +23,22 @@ import useDownloads from './DialogTorrentDetailsContent/Table/useDownloads'
 const percentOf = (part, whole) => (whole > 0 ? Math.min(100, Math.floor((part / whole) * 100)) : 0)
 
 const rowStyle = { display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' }
+
+const SORTS = {
+  size: { label: 'SortBySize', value: item => item.on_disk },
+  downloaded: { label: 'SortByDownloaded', value: item => item.downloaded_at },
+  played: { label: 'SortByPlayed', value: item => item.played_at },
+  percent: { label: 'SortByPercent', value: item => percentOf(item.on_disk, item.size) },
+  title: { label: 'SortByTitle', value: item => item.title.toLowerCase() },
+}
+
+const compare = (a, b) => {
+  if (a < b) return -1
+  return a > b ? 1 : 0
+}
+
+const formatDate = (seconds, language) =>
+  seconds ? new Date(seconds * 1000).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' }) : '—'
 
 const deleteFromDisk = (hash, index) => axios.post(`${onDiskHost()}/delete`, { hash, index })
 
@@ -64,11 +82,13 @@ function Files({ hash, onChanged }) {
 }
 
 export default function OnDisk({ isOffline, isLoading }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const [data, setData] = useState(null)
   const [expanded, setExpanded] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [sortBy, setSortBy] = useState(() => localStorage.getItem('onDiskSort') || 'size')
+  const [ascending, setAscending] = useState(() => localStorage.getItem('onDiskAscending') === 'true')
   const closeDialog = () => {
     setOpen(false)
     setExpanded(null)
@@ -106,7 +126,8 @@ export default function OnDisk({ isOffline, isLoading }) {
       })
   }
 
-  const items = data?.items || []
+  const sort = SORTS[sortBy] || SORTS.size
+  const items = [...(data?.items || [])].sort((a, b) => (ascending ? 1 : -1) * compare(sort.value(a), sort.value(b)))
   const used = items.reduce((sum, item) => sum + item.on_disk, 0)
 
   return (
@@ -143,6 +164,35 @@ export default function OnDisk({ isOffline, isLoading }) {
               )}
             </p>
           )}
+          {data && (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+              <span>{t('SortBy')}:</span>
+              <Select
+                value={sortBy}
+                onChange={({ target }) => {
+                  setSortBy(target.value)
+                  localStorage.setItem('onDiskSort', target.value)
+                }}
+              >
+                {Object.entries(SORTS).map(([key, { label }]) => (
+                  <MenuItem key={key} value={key}>
+                    {t(label)}
+                  </MenuItem>
+                ))}
+              </Select>
+              <Button
+                size='small'
+                variant='outlined'
+                color='primary'
+                onClick={() => {
+                  setAscending(!ascending)
+                  localStorage.setItem('onDiskAscending', String(!ascending))
+                }}
+              >
+                {ascending ? '↑' : '↓'}
+              </Button>
+            </div>
+          )}
           {items.map(item => {
             const percent = percentOf(item.on_disk, item.size)
             return (
@@ -155,6 +205,10 @@ export default function OnDisk({ isOffline, isLoading }) {
                     {humanizeSize(item.on_disk)}
                     {item.size > 0 && ` / ${humanizeSize(item.size)}`}
                     {item.pinned && ` · ${t('KeepFilesOn')}`}
+                    <div style={{ fontSize: '0.85em', opacity: 0.8 }}>
+                      {t('DownloadedAt')}: {formatDate(item.downloaded_at, i18n.language)} · {t('PlayedAt')}:{' '}
+                      {formatDate(item.played_at, i18n.language)}
+                    </div>
                     <LinearProgress variant='determinate' value={percent} color='secondary' />
                   </div>
                   <Button

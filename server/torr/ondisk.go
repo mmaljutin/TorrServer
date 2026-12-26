@@ -21,6 +21,9 @@ type DiskItem struct {
 	Pinned bool   `json:"pinned"`
 	OnDisk int64  `json:"on_disk"`
 	Size   int64  `json:"size"`
+	// unix time, 0 if unknown
+	DownloadedAt int64 `json:"downloaded_at"`
+	PlayedAt     int64 `json:"played_at"`
 }
 
 // ListOnDisk scans the disk cache, without loading any torrent.
@@ -35,15 +38,18 @@ func ListOnDisk() []DiskItem {
 		return list
 	}
 	torrents := ListTorrentsDB()
+	played := loadPlayed()
 	for _, dir := range dirs {
 		if !dir.IsDir() || !isHash(dir.Name()) {
 			continue
 		}
-		item := DiskItem{Hash: dir.Name(), Title: dir.Name()}
+		item := DiskItem{Hash: dir.Name(), Title: dir.Name(), PlayedAt: played[dir.Name()]}
 		files, _ := os.ReadDir(filepath.Join(settings.BTsets.TorrentsSavePath, dir.Name()))
 		for _, f := range files {
 			if info, err := f.Info(); err == nil {
 				item.OnDisk += info.Size()
+				// pieces are only written while downloading
+				item.DownloadedAt = max(item.DownloadedAt, info.ModTime().Unix())
 			}
 		}
 		if item.OnDisk == 0 {

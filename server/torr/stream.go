@@ -145,6 +145,9 @@ func (t *Torrent) Stream(fileID int, req *http.Request, resp http.ResponseWriter
 		http.Error(resp, err.Error(), http.StatusForbidden)
 		return err
 	}
+	if req.Method == http.MethodGet {
+		setPlayed(t.Hash().HexString())
+	}
 	// Create reader with context for timeout
 	reader := t.NewReader(file)
 	if reader == nil {
