@@ -13,6 +13,7 @@ import AboutDialog from 'components/About'
 import CloseServer from 'components/CloseServer'
 import SearchDialogButton from 'components/Search'
 import Diagnostics from 'components/Diagnostics'
+import OnDisk from 'components/OnDisk'
 import { memo } from 'react'
 import CheckIcon from '@material-ui/icons/Check'
 import ClearIcon from '@material-ui/icons/Clear'
@@ -33,6 +34,7 @@ const Sidebar = ({ isDrawerOpen, setIsDonationDialogOpen, isOffline, isLoading, 
 
         <ClearCache isOffline={isOffline} isLoading={isLoading} />
         <RemoveAll isOffline={isOffline} isLoading={isLoading} />
+        <OnDisk isOffline={isOffline} isLoading={isLoading} />
       </List>
 
       <Divider />

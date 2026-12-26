@@ -28,6 +28,7 @@ type Cache struct {
 
 	pieceLength int64
 	pieceCount  int
+	totalLength int64
 
 	pieces map[int]*Piece
 
@@ -61,6 +62,7 @@ func (c *Cache) Init(info *metainfo.Info, hash metainfo.Hash) {
 
 	c.pieceLength = info.PieceLength
 	c.pieceCount = info.NumPieces()
+	c.totalLength = info.TotalLength()
 	c.hash = hash
 
 	if settings.BTsets.UseDisk {
@@ -74,6 +76,14 @@ func (c *Cache) Init(info *metainfo.Info, hash metainfo.Hash) {
 	for i := 0; i < c.pieceCount; i++ {
 		c.pieces[i] = NewPiece(i, c)
 	}
+}
+
+// pieceSize is pieceLength for every piece but the last one, which is shorter
+func (c *Cache) pieceSize(id int) int64 {
+	if id == c.pieceCount-1 {
+		return c.totalLength - int64(id)*c.pieceLength
+	}
+	return c.pieceLength
 }
 
 func (c *Cache) SetTorrent(torr *torrent.Torrent) {

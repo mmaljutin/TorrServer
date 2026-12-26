@@ -15,20 +15,27 @@ export default function Diagnostics({ isOffline, isLoading }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [running, setRunning] = useState(false)
-  const [result, setResult] = useState(null)
+  const [info, setInfo] = useState(null)
+  const [test, setTest] = useState(null)
   const [failed, setFailed] = useState(false)
   const closeDialog = () => setOpen(false)
 
   const ref = useOnStandaloneAppOutsideClick(closeDialog)
 
+  // IP, disk and torrents arrive at once, the speed test follows seconds later
   const run = () => {
     setRunning(true)
     setFailed(false)
-    setResult(null)
+    setInfo(null)
+    setTest(null)
     axios
       .get(diagnosticsHost())
-      .then(({ data }) => setResult(data))
+      .then(({ data }) => setInfo(data))
       .catch(() => setFailed(true))
+    axios
+      .get(diagnosticsHost(), { params: { speed: '' } })
+      .then(({ data }) => setTest(data))
+      .catch(() => setTest({}))
       .finally(() => setRunning(false))
   }
 
@@ -36,6 +43,9 @@ export default function Diagnostics({ isOffline, isLoading }) {
     setOpen(true)
     if (!running) run()
   }
+
+  let speedText = t('DiagnosticsRunning')
+  if (test) speedText = test.speed ? formatSpeed(test.speed) : test.speed_error || t('DiagnosticsFailed')
 
   return (
     <>
@@ -59,33 +69,31 @@ export default function Diagnostics({ isOffline, isLoading }) {
       <StyledDialog open={open} onClose={closeDialog} ref={ref} fullWidth maxWidth='sm'>
         <DialogTitle>{t('Diagnostics')}</DialogTitle>
         <DialogContent>
-          {running && <p>{t('DiagnosticsRunning')}</p>}
+          <p>
+            {t('InternetSpeed')}: <b>{speedText}</b>
+          </p>
           {failed && <p>{t('DiagnosticsFailed')}</p>}
-          {result && (
+          {info && (
             <>
-              <p>
-                {t('InternetSpeed')}:{' '}
-                <b>{result.speed ? formatSpeed(result.speed) : result.speed_error || t('DiagnosticsFailed')}</b>
-              </p>
-              {result.ip && (
+              {info.ip && (
                 <p>
-                  {t('ExternalIP')}: <b>{result.ip}</b> ({[result.country, result.org].filter(Boolean).join(', ')})
+                  {t('ExternalIP')}: <b>{info.ip}</b> ({[info.country, info.org].filter(Boolean).join(', ')})
                 </p>
               )}
-              {result.disk_free !== undefined && (
+              {info.disk_free !== undefined && (
                 <p>
-                  {t('DiskFree')}: <b>{humanizeSize(result.disk_free) || `0 ${t('B')}`}</b>
+                  {t('DiskFree')}: <b>{humanizeSize(info.disk_free) || `0 ${t('B')}`}</b>
                 </p>
               )}
               <p>{t('ActiveTorrents')}:</p>
-              {result.torrents.length ? (
-                <ul>
-                  {result.torrents.map(({ title, speed, peers, seeders }, i) => (
+              {info.torrents.length ? (
+                <ul style={{ paddingLeft: 20 }}>
+                  {info.torrents.map(({ title, speed, peers, seeders }, i) => (
                     // eslint-disable-next-line react/no-array-index-key
                     <li key={i}>
                       {title}
                       <br />
-                      <b>{formatSpeed(speed || 0)}</b>, {t('Peers')}: {peers || 0}, {t('Seeders')}: {seeders || 0}
+                      <b>{formatSpeed(speed || 0)}</b>, {t('PeersOnly')}: {peers || 0}, {t('Seeders')}: {seeders || 0}
                     </li>
                   ))}
                 </ul>

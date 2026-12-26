@@ -36,6 +36,7 @@ type downloadJob struct {
 
 type FileDownload struct {
 	Id        int    `json:"id"`
+	Path      string `json:"path"`
 	Completed int64  `json:"completed"`
 	Length    int64  `json:"length"`
 	State     string `json:"state"`
@@ -167,7 +168,7 @@ func (t *Torrent) DownloadStates() []FileDownload {
 		if file == nil {
 			continue
 		}
-		item := FileDownload{Id: st.Id, Completed: completedBytes(file), Length: file.Length(), State: DownloadIdle}
+		item := FileDownload{Id: st.Id, Path: st.Path, Completed: completedBytes(file), Length: file.Length(), State: DownloadIdle}
 		if item.Completed >= item.Length {
 			item.State = DownloadDone
 		} else if job, ok := t.downloading.Load(st.Id); ok {

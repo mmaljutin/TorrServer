@@ -35,20 +35,21 @@ type diagTorrent struct {
 // diagnostics godoc
 //
 //	@Summary		Quick troubleshooting snapshot
-//	@Description	Measures internet download speed from the server, returns its external IP,
-//	@Description	free disk space and the speed of working torrents.
+//	@Description	Returns the external IP, free disk space and the speed of working torrents.
+//	@Description	With ?speed it measures the internet download speed from the server instead.
 //
 //	@Tags			API
 //
+//	@Param			speed	query	string	false	"Run the speed test"
 //	@Produce		json
 //	@Success		200	{object}	object
 //	@Router			/diagnostics [get]
 func diagnostics(c *gin.Context) {
-	if !muDiagnostics.TryLock() {
-		c.AbortWithStatus(http.StatusTooManyRequests)
+	// the speed test takes seconds, so it is a separate request
+	if _, ok := c.GetQuery("speed"); ok {
+		speedTest(c)
 		return
 	}
-	defer muDiagnostics.Unlock()
 
 	res := gin.H{}
 
@@ -63,7 +64,6 @@ func diagnostics(c *gin.Context) {
 		res["org"] = ip.Org
 	}
 
-	// torrents are sampled before the test, which takes a share of the channel
 	list := []diagTorrent{}
 	for _, t := range torr.ListTorrent() {
 		if t.Stat != state.TorrentWorking {
@@ -74,12 +74,6 @@ func diagnostics(c *gin.Context) {
 	}
 	res["torrents"] = list
 
-	if speed, err := measureDownload(c.Request.Context()); err == nil {
-		res["speed"] = speed
-	} else {
-		res["speed_error"] = err.Error()
-	}
-
 	if sets.BTsets.UseDisk {
 		if free := torrstor.FreeSpace(sets.BTsets.TorrentsSavePath); free >= 0 {
 			res["disk_free"] = free
@@ -87,6 +81,21 @@ func diagnostics(c *gin.Context) {
 	}
 
 	c.JSON(200, res)
+}
+
+func speedTest(c *gin.Context) {
+	if !muDiagnostics.TryLock() {
+		c.AbortWithStatus(http.StatusTooManyRequests)
+		return
+	}
+	defer muDiagnostics.Unlock()
+
+	speed, err := measureDownload(c.Request.Context())
+	if err != nil {
+		c.JSON(200, gin.H{"speed_error": err.Error()})
+		return
+	}
+	c.JSON(200, gin.H{"speed": speed})
 }
 
 func fetchIPInfo(parent context.Context, out any) error {
