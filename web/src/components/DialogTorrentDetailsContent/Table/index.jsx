@@ -20,6 +20,26 @@ const Table = memo(
     const { t } = useTranslation()
     const [isSupported, setIsSupported] = useState(true)
     const preloadBuffer = fileId => fetch(`${streamHost()}?link=${hash}&index=${fileId}&preload`)
+    const [queued, setQueued] = useState({})
+    const downloadFile = fileId => {
+      const key = `${hash}:${fileId}`
+      setQueued(prev => ({ ...prev, [key]: true }))
+      const reset = () => setQueued(prev => ({ ...prev, [key]: false }))
+      fetch(`${streamHost()}?link=${hash}&index=${fileId}&download`)
+        .then(res => !res.ok && reset())
+        .catch(reset)
+    }
+    const downloadButton = fileId => (
+      <Button
+        onClick={() => downloadFile(fileId)}
+        disabled={!!queued[`${hash}:${fileId}`]}
+        variant='outlined'
+        color='primary'
+        size='small'
+      >
+        {t(queued[`${hash}:${fileId}`] ? 'DownloadQueued' : 'DownloadFile')}
+      </Button>
+    )
     const getFileLink = (path, id) =>
       `${streamHost()}/${encodeURIComponent(path.split('\\').pop().split('/').pop())}?link=${hash}&index=${id}&play`
     const fileHasEpisodeText = !!playableFileList?.find(({ path }) => ptt.parse(path).episode)
@@ -51,7 +71,7 @@ const Table = memo(
               {fileHasEpisodeText && <th style={{ width: '0' }}>{t('Episode')}</th>}
               {fileHasResolutionText && <th style={{ width: '0' }}>{t('Resolution')}</th>}
               <th style={{ width: '100px' }}>{t('Size')}</th>
-              <th style={{ width: '400px' }}>{t('Actions')}</th>
+              <th style={{ width: '500px' }}>{t('Actions')}</th>
             </tr>
           </thead>
 
@@ -89,6 +109,7 @@ const Table = memo(
                         <Button onClick={() => preloadBuffer(id)} variant='outlined' color='primary' size='small'>
                           {t('Preload')}
                         </Button>
+                        {downloadButton(id)}
                         {isApple && isInfuseUsed && (
                           <a style={{ textDecoration: 'none' }} href={infuseLink}>
                             <Button style={{ width: '100%' }} variant='outlined' color='primary' size='small'>
@@ -201,6 +222,7 @@ const Table = memo(
                     <Button onClick={() => preloadBuffer(id)} variant='outlined' color='primary' size='small'>
                       {t('Preload')}
                     </Button>
+                    {downloadButton(id)}
 
                     {isApple && isInfuseUsed && (
                       <a style={{ textDecoration: 'none' }} href={infuseLink}>

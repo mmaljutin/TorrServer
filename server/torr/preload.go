@@ -320,8 +320,19 @@ func (t *Torrent) SequentialPreload() {
 }
 
 // DownloadFileByIndex starts downloading the entire file at the given index to disk.
-// Called when AutoDownload is enabled and a file is opened for streaming.
+// Called when AutoDownload is enabled and a file is opened for streaming, or on
+// an explicit /stream?download request. Files of one torrent are downloaded one
+// after another; repeated calls for a queued or running file are ignored.
 func (t *Torrent) DownloadFileByIndex(index int) {
+	if _, busy := t.downloading.LoadOrStore(index, struct{}{}); busy {
+		return
+	}
+	defer t.downloading.Delete(index)
+
+	t.AddExpiredTime(time.Hour * 24) // keep torrent alive while queued
+	t.muDownload.Lock()
+	defer t.muDownload.Unlock()
+
 	t.muTorrent.Lock()
 	closed := t.Stat == state.TorrentClosed
 	t.muTorrent.Unlock()

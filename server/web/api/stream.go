@@ -42,6 +42,7 @@ import (
 //	@Param			link		query	string	true	"Magnet/hash/link to torrent"
 //	@Param			index		query	string	false	"File index in torrent"
 //	@Param			preload		query	string	false	"Should preload torrent"
+//	@Param			download	query	string	false	"Download the file (index) to disk in background and pin torrent"
 //	@Param			stat		query	string	false	"Get statistics from torrent"
 //	@Param			save		query	string	false	"Should save torrent"
 //	@Param			m3u			query	string	false	"Get torrent as M3U playlist"
@@ -58,6 +59,7 @@ func stream(c *gin.Context) {
 	link := c.Query("link")
 	indexStr := c.Query("index")
 	_, preload := c.GetQuery("preload")
+	_, download := c.GetQuery("download")
 	_, stat := c.GetQuery("stat")
 	_, save := c.GetQuery("save")
 	_, m3u := c.GetQuery("m3u")
@@ -170,6 +172,20 @@ func stream(c *gin.Context) {
 	}
 	if index == -1 && play { // if file index not set and play file exec
 		c.AbortWithError(http.StatusBadRequest, errors.New("\"index\" is empty or wrong"))
+		return
+	}
+	// download the whole file to disk without a player
+	if download {
+		if !set.BTsets.UseDisk {
+			c.AbortWithError(http.StatusBadRequest, errors.New("download needs disk cache"))
+			return
+		}
+		if index < 1 {
+			c.AbortWithError(http.StatusBadRequest, errors.New("\"index\" is empty or wrong"))
+			return
+		}
+		go tor.DownloadFileByIndex(index)
+		c.JSON(200, tor.Status())
 		return
 	}
 	// preload torrent

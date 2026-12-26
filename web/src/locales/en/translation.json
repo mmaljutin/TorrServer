@@ -55,6 +55,8 @@
   "Donate?": "Want to donate?",
   "Donate": "Donate",
   "Download": "Download",
+  "DownloadFile": "Download",
+  "DownloadQueued": "Queued",
   "DownloadPlaylist": "Download Playlist",
   "DownloadSelected": "Download Selected ({{count}})",
   "SelectedCount": "{{count}} selected",

@@ -55,6 +55,8 @@
   "Donate?": "Хотите поддержать проект?",
   "Donate": "Поддержка",
   "Download": "Скачать",
+  "DownloadFile": "Скачать",
+  "DownloadQueued": "В очереди",
   "DownloadPlaylist": "Скачать плейлист",
   "DownloadSelected": "Скачать выбранные ({{count}})",
   "SelectedCount": "Выбрано: {{count}}",
