@@ -109,6 +109,11 @@ func NewTorrent(spec *torrent.TorrentSpec, bt *BTServer) (*Torrent, error) {
 	torr.TorrentSpec = spec
 	torr.AddExpiredTime(timeout)
 	torr.Timestamp = time.Now().Unix()
+	// every load path goes through here: without this a pinned torrent comes back
+	// unpinned after a restart or settings save and its files get evicted
+	if db := GetTorrentDB(spec.InfoHash); db != nil {
+		torr.KeepFiles = db.KeepFiles
+	}
 
 	go torr.watch()
 

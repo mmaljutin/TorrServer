@@ -37,6 +37,10 @@ const StatusMessage = styled('div')(({ theme, severity }) => ({
   },
 }))
 
+// The server stores rate limits in KiB/s; the form shows Mbit/s, as internet plans do
+const kibToMbit = kib => Math.round((kib * 1024 * 8) / 1e6)
+const mbitToKib = mbit => Math.round((mbit * 1e6) / 8 / 1024)
+
 export default function SecondarySettingsComponent({ settings, inputForm }) {
   const { t } = useTranslation()
   const [storageSettings, setStorageSettings] = useState({
@@ -239,14 +243,16 @@ export default function SecondarySettingsComponent({ settings, inputForm }) {
         <FormHelperText margin='none'>{t('SettingsDialog.DisableDHTHint')}</FormHelperText>
       </FormGroup>
       <TextField
-        onChange={inputForm}
+        onChange={({ target }) =>
+          inputForm({ target: { id: 'DownloadRateLimit', value: mbitToKib(Number(target.value)) } })
+        }
         margin='normal'
         id='DownloadRateLimit'
         label={t('SettingsDialog.DownloadRateLimit')}
         InputProps={{
-          endAdornment: <InputAdornment position='end'>{t('Kilobytes')}</InputAdornment>,
+          endAdornment: <InputAdornment position='end'>{t('Mbps')}</InputAdornment>,
         }}
-        value={DownloadRateLimit}
+        value={kibToMbit(DownloadRateLimit || 0)}
         type='number'
         variant='outlined'
         fullWidth
@@ -261,14 +267,16 @@ export default function SecondarySettingsComponent({ settings, inputForm }) {
         <FormHelperText margin='none'>{t('SettingsDialog.UploadHint')}</FormHelperText>
       </FormGroup>
       <TextField
-        onChange={inputForm}
+        onChange={({ target }) =>
+          inputForm({ target: { id: 'UploadRateLimit', value: mbitToKib(Number(target.value)) } })
+        }
         margin='normal'
         id='UploadRateLimit'
         label={t('SettingsDialog.UploadRateLimit')}
         InputProps={{
-          endAdornment: <InputAdornment position='end'>{t('Kilobytes')}</InputAdornment>,
+          endAdornment: <InputAdornment position='end'>{t('Mbps')}</InputAdornment>,
         }}
-        value={UploadRateLimit}
+        value={kibToMbit(UploadRateLimit || 0)}
         type='number'
         variant='outlined'
         fullWidth

@@ -185,7 +185,11 @@ const Torrent = ({ torrent, isSelected, onToggleSelect }) => {
               </div>
               <div className='description-statistics-element-value'>
                 {torrentSize > 0 && humanizeSize(torrentSize)}
-                {cachedPercent > 0 && <span style={{ marginLeft: 4, color: '#8BC34A', fontSize: '0.85em' }}>{cachedPercent}%</span>}
+                {cachedPercent > 0 && (
+                  <span style={{ marginLeft: 4, fontSize: '0.85em', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    ({cachedPercent}%)
+                  </span>
+                )}
               </div>
             </div>
 
