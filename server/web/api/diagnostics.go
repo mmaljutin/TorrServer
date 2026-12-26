@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	sets "server/settings"
@@ -20,6 +21,10 @@ import (
 const (
 	speedTestURL = "https://speed.cloudflare.com/__down?bytes=50000000"
 	ipInfoURL    = "https://ipinfo.io/json"
+
+	speedStreams  = 4
+	speedWarmup   = 2 * time.Second
+	speedDuration = 8 * time.Second
 )
 
 // only one speed test at a time, parallel ones would skew each other
@@ -113,27 +118,67 @@ func fetchIPInfo(parent context.Context, out any) error {
 	return json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(out)
 }
 
-// measureDownload returns bytes per second. A slow link is cut off after 10 s and
-// the speed is computed from what has arrived by then.
+// measureDownload returns bytes per second. It loads the link with several
+// streams for a fixed time; the first seconds, while TCP speeds up, are not counted.
 func measureDownload(parent context.Context) (float64, error) {
-	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
+	ctx, cancel := context.WithTimeout(parent, speedWarmup+speedDuration)
 	defer cancel()
+
+	var received atomic.Int64
+	var lastErr atomic.Value
+	var wg sync.WaitGroup
+	for range speedStreams {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for ctx.Err() == nil {
+				if err := downloadChunk(ctx, &received); err != nil && ctx.Err() == nil {
+					lastErr.Store(err.Error())
+					return
+				}
+			}
+		}()
+	}
+
+	select {
+	case <-time.After(speedWarmup):
+	case <-ctx.Done():
+	}
+	skipped, start := received.Load(), time.Now()
+	wg.Wait() // returns at the deadline, or earlier if every stream failed
+	bytes, elapsed := received.Load()-skipped, time.Since(start).Seconds()
+
+	if bytes <= 0 || elapsed <= 0 {
+		if msg, ok := lastErr.Load().(string); ok {
+			return 0, errors.New(msg)
+		}
+		return 0, errors.New("no data received")
+	}
+	return float64(bytes) / elapsed, nil
+}
+
+func downloadChunk(ctx context.Context, received *atomic.Int64) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, speedTestURL, nil)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return 0, errors.New(resp.Status)
+		return errors.New(resp.Status)
 	}
-	start := time.Now()
-	n, err := io.Copy(io.Discard, resp.Body)
-	if err != nil && n == 0 {
-		return 0, err
+	buf := make([]byte, 64<<10)
+	for {
+		n, err := resp.Body.Read(buf)
+		received.Add(int64(n))
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 	}
-	return float64(n) / time.Since(start).Seconds(), nil
 }
