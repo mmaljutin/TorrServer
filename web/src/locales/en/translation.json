@@ -84,6 +84,7 @@
   "SortBy": "Sort by",
   "SortBySize": "Size on disk",
   "SortByDownloaded": "Download date",
+  "NothingPlayedYet": "Nothing has been played yet, so the list is sorted by download date.",
   "SortByPlayed": "Last played",
   "SortByPercent": "Percent",
   "SortByTitle": "Title",

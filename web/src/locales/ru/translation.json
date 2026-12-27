@@ -84,6 +84,7 @@
   "SortBy": "Сортировка",
   "SortBySize": "Размер на диске",
   "SortByDownloaded": "Дата загрузки",
+  "NothingPlayedYet": "Пока ничего не смотрели, поэтому список отсортирован по дате загрузки.",
   "SortByPlayed": "Последний просмотр",
   "SortByPercent": "Процент",
   "SortByTitle": "Название",

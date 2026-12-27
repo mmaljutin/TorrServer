@@ -127,7 +127,12 @@ export default function OnDisk({ isOffline, isLoading }) {
   }
 
   const sort = SORTS[sortBy] || SORTS.size
-  const items = [...(data?.items || [])].sort((a, b) => (ascending ? 1 : -1) * compare(sort.value(a), sort.value(b)))
+  // equal values (nothing played yet, several torrents at 100%) are ordered by download date
+  const items = [...(data?.items || [])].sort(
+    (a, b) =>
+      (ascending ? 1 : -1) * (compare(sort.value(a), sort.value(b)) || compare(a.downloaded_at, b.downloaded_at)),
+  )
+  const nothingPlayed = sortBy === 'played' && items.length > 0 && items.every(item => !item.played_at)
   const used = items.reduce((sum, item) => sum + item.on_disk, 0)
 
   return (
@@ -193,6 +198,7 @@ export default function OnDisk({ isOffline, isLoading }) {
               </Button>
             </div>
           )}
+          {nothingPlayed && <p style={{ opacity: 0.8 }}>{t('NothingPlayedYet')}</p>}
           {items.map(item => {
             const percent = percentOf(item.on_disk, item.size)
             return (
