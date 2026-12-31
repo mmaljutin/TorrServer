@@ -46,6 +46,84 @@ var (
 
 const chunkSize = 16 << 10
 
+// ListPeers returns the connected peers of an active torrent. It does not load
+// the torrent.
+func ListPeers(hashHex string) []PeerInfo {
+	list := []PeerInfo{}
+	if !isHash(hashHex) || bts == nil || bts.client == nil {
+		return list
+	}
+	var status bytes.Buffer
+	bts.client.WriteStatus(&status)
+	return parsePeers(status.String(), strings.ToLower(hashHex))
+}
+
+func parsePeers(status, hashHex string) []PeerInfo {
+	list := []PeerInfo{}
+	inTorrent := false
+	var peer *PeerInfo
+	for _, line := range strings.Split(status, "\n") {
+		if strings.HasPrefix(line, "Infohash: ") {
+			inTorrent = strings.TrimSpace(strings.TrimPrefix(line, "Infohash: ")) == hashHex
+			peer = nil
+			continue
+		}
+		if !inTorrent {
+			continue
+		}
+		if m := peerHeadLine.FindStringSubmatch(line); m != nil {
+			peer = nil
+			host, port, err := net.SplitHostPort(m[2])
+			if err != nil {
+				continue
+			}
+			peer = &PeerInfo{IP: host, Client: clientName(m[1])}
+			peer.Port, _ = strconv.Atoi(port)
+			if ip, err := netip.ParseAddr(host); err == nil {
+				if code := iploc.IPCountry(ip.Unmap()); code != "ZZ" {
+					peer.Country = code
+				}
+			}
+			continue
+		}
+		if peer == nil {
+			continue
+		}
+		if m := peerStatsLine.FindStringSubmatch(line); m != nil {
+			peer.Have, _ = strconv.Atoi(m[1])
+			peer.Pieces, _ = strconv.Atoi(m[2])
+			received, _ := strconv.ParseInt(m[3], 10, 64)
+			sent, _ := strconv.ParseInt(m[4], 10, 64)
+			peer.Downloaded = received * chunkSize
+			peer.Uploaded = sent * chunkSize
+			list = append(list, *peer)
+			peer = nil
+		}
+	}
+	slices.SortStableFunc(list, func(a, b PeerInfo) int {
+		return int((b.Downloaded + b.Uploaded) - (a.Downloaded + a.Uploaded))
+	})
+	return list
+}
+
+var peerClients = map[string]string{
+	"AZ": "Vuze", "BC": "BitComet", "BT": "BitTorrent", "DE": "Deluge", "LT": "libtorrent",
+	"lt": "rTorrent", "qB": "qBittorrent", "TR": "Transmission", "TS": "TorrServer",
+	"UM": "µTorrent Mac", "UT": "µTorrent", "UW": "µTorrent Web",
+}
+
+// clientName reads the client from a quoted peer id like "-TR3000-xxxxxxxxxxxx".
+func clientName(quotedID string) string {
+	id, err := strconv.Unquote(quotedID)
+	if err != nil || len(id) < 8 || id[0] != '-' {
+		return ""
+	}
+	if name, ok := peerClients[id[1:3]]; ok {
+		return name
+	}
+	return id[1:3]
+}
+
 // Home peers are clients that trackers and DHT do not report, for example a
 // computer in the local network. Every torrent gets them when it is loaded.
 // They are stored next to the database, one IP:port per line.
