@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import { GETTING_INFO, IN_DB, CLOSED, PRELOAD, WORKING } from 'torrentStates'
 import { TORRENT_CATEGORIES } from 'components/categories'
 
+import PeersTooltip from 'components/PeersTooltip'
 import StatisticsField from '../StatisticsField'
 import useGetWidgetColors from './useGetWidgetColors'
 
@@ -54,13 +55,17 @@ export const PeersWidget = ({ data }) => {
   const { iconBGColor, valueBGColor } = useGetWidgetColors('peers')
 
   return (
-    <StatisticsField
-      title={t('Peers')}
-      value={getPeerString(data) || '0 / 0 · 0'}
-      iconBg={iconBGColor}
-      valueBg={valueBGColor}
-      icon={SwapVerticalCircleIcon}
-    />
+    <PeersTooltip hash={data?.hash}>
+      <div>
+        <StatisticsField
+          title={t('Peers')}
+          value={getPeerString(data) || '0 / 0 · 0'}
+          iconBg={iconBGColor}
+          valueBg={valueBGColor}
+          icon={SwapVerticalCircleIcon}
+        />
+      </div>
+    </PeersTooltip>
   )
 }
 

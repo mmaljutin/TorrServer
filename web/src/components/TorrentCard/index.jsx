@@ -8,6 +8,7 @@ import {
   StarBorder as StarBorderIcon,
 } from '@material-ui/icons'
 import { getPeerString, humanizeSize, humanizeSpeed, removeRedundantCharacters } from 'utils/Utils'
+import PeersTooltip from 'components/PeersTooltip'
 import { playlistTorrHost, streamHost, torrentsHost } from 'utils/Hosts'
 import { NoImageIcon } from 'icons'
 import DialogTorrentDetailsContent from 'components/DialogTorrentDetailsContent'
@@ -211,10 +212,12 @@ const Torrent = ({ torrent, isSelected, onToggleSelect }) => {
               </div>
             </div>
 
-            <div className='description-statistics-element-wrapper'>
-              <div className='description-section-name'>{t('Peers')}</div>
-              <div className='description-statistics-element-value'>{getPeerString(torrent) || '---'}</div>
-            </div>
+            <PeersTooltip hash={hash}>
+              <div className='description-statistics-element-wrapper'>
+                <div className='description-section-name'>{t('Peers')}</div>
+                <div className='description-statistics-element-value'>{getPeerString(torrent) || '---'}</div>
+              </div>
+            </PeersTooltip>
           </div>
         </TorrentCardDescription>
       </TorrentCard>
