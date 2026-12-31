@@ -115,7 +115,8 @@ func (c *Cache) Close() error {
 
 	delete(c.storage.caches, c.hash)
 
-	if settings.BTsets.RemoveCacheOnDrop {
+	// pinned (keepFiles) torrents stay on disk whatever the drop setting says
+	if settings.BTsets.RemoveCacheOnDrop && !c.keepFiles {
 		name := filepath.Join(settings.BTsets.TorrentsSavePath, c.hash.HexString())
 		if name != "" && name != "/" {
 			for _, v := range c.pieces {

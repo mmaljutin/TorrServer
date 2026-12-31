@@ -90,10 +90,21 @@ func cleanCache() {
 	torrs := settings.ListTorrent()
 
 	log.TLogln("Remove unused cache in dir:", settings.BTsets.TorrentsSavePath)
+	pinned := map[string]bool{}
+	for _, t := range torrs {
+		if t.KeepFiles {
+			pinned[t.InfoHash.HexString()] = true
+		}
+	}
+
 	keep := map[string]bool{}
 	for _, d := range dirs {
 		if len(d.Name()) != 40 {
 			// Not a hash
+			continue
+		}
+
+		if pinned[d.Name()] {
 			continue
 		}
 
