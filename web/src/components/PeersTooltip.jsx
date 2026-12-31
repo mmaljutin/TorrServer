@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import { Tooltip } from '@material-ui/core'
+import { Tooltip, withStyles } from '@material-ui/core'
 import { useTranslation } from 'react-i18next'
 import { peersHost } from 'utils/Hosts'
 import { humanizeSpeed } from 'utils/Utils'
@@ -88,11 +88,14 @@ function PeerList({ hash }) {
   )
 }
 
+// the default tooltip is 300px wide, too narrow for the table
+const WideTooltip = withStyles({ tooltip: { maxWidth: 'calc(100vw - 16px)' } })(Tooltip)
+
 // The child must be a DOM element. Peers are polled only while the tooltip is open.
 export default function PeersTooltip({ hash, children }) {
   return (
-    <Tooltip interactive arrow enterDelay={300} leaveDelay={200} title={<PeerList hash={hash} />}>
+    <WideTooltip interactive arrow enterDelay={300} leaveDelay={200} title={<PeerList hash={hash} />}>
       {children}
-    </Tooltip>
+    </WideTooltip>
   )
 }
