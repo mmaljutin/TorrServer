@@ -88,6 +88,12 @@ func cleanCache() {
 	}
 
 	torrs := settings.ListTorrent()
+	// an empty list is what a database that failed to load looks like: every
+	// directory would pass for unused and be deleted
+	if len(torrs) == 0 {
+		log.TLogln("No torrents in the database, keeping the disk cache:", settings.BTsets.TorrentsSavePath)
+		return
+	}
 
 	log.TLogln("Remove unused cache in dir:", settings.BTsets.TorrentsSavePath)
 	pinned := map[string]bool{}
