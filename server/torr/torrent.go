@@ -59,6 +59,7 @@ type Torrent struct {
 	// full file downloads: one at a time per torrent, to keep HDD writes sequential
 	muDownload  sync.Mutex
 	downloading sync.Map // file index -> *downloadJob, queued or running
+	autoQueued  sync.Map // file index -> true, queued ahead by DownloadFrom
 
 	closed <-chan struct{}
 

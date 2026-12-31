@@ -212,7 +212,7 @@ func stream(c *gin.Context) {
 	// return play if query
 	if play {
 		if set.BTsets.UseDisk && set.BTsets.AutoDownload && index > 0 {
-			go tor.DownloadFileByIndex(index)
+			go tor.DownloadFrom(index)
 		}
 		tor.Stream(index, c.Request, c.Writer)
 		return

@@ -68,14 +68,8 @@ func (t *Torrent) DownloadFileByIndex(index int) {
 		return
 	}
 
-	// Disk-space guard: don't start a full download that would fill the disk.
-	if remaining := file.Length() - completedBytes(file); remaining > 0 {
-		free := torrstor.FreeSpace(settings.BTsets.TorrentsSavePath)
-		if free >= 0 && free-remaining < diskFreeReserve {
-			log.TLogln("Download skipped: not enough free disk for", file.DisplayPath(),
-				"need:", utils2.Format(float64(remaining)), "free:", utils2.Format(float64(free)))
-			return
-		}
+	if !fitsOnDisk(file) {
+		return
 	}
 
 	// Pin the torrent so downloaded pieces persist on disk and are never evicted by
@@ -95,6 +89,16 @@ func (t *Torrent) DownloadFileByIndex(index int) {
 	t.muDownload.Lock()
 	defer t.muDownload.Unlock()
 	if ctx.Err() != nil {
+		return
+	}
+	// nothing to read: the player asks for the file again on every seek
+	if completedBytes(file) >= file.Length() {
+		setPending(hash, index, false)
+		return
+	}
+	// files queued earlier may have used up the space
+	if !fitsOnDisk(file) {
+		setPending(hash, index, false)
 		return
 	}
 	job.running.Store(true)
@@ -135,6 +139,40 @@ func (t *Torrent) DownloadFileByIndex(index int) {
 
 	setPending(hash, index, false)
 	log.TLogln("Download complete:", file.DisplayPath(), hash)
+}
+
+// DownloadFrom downloads the opened file and queues the video files that follow
+// it (the next episodes), in order. A follower is queued only once while the
+// torrent is loaded, so that stopping it is not undone by the next request of
+// the player.
+func (t *Torrent) DownloadFrom(index int) {
+	go t.DownloadFileByIndex(index)
+	for _, f := range t.Status().FileStats {
+		if f.Id <= index || utils2.GetMimeType(f.Path) != "video/*" {
+			continue
+		}
+		if _, queued := t.autoQueued.LoadOrStore(f.Id, true); queued {
+			continue
+		}
+		time.Sleep(100 * time.Millisecond) // keeps the queue in file order
+		go t.DownloadFileByIndex(f.Id)
+	}
+}
+
+// fitsOnDisk reports whether the rest of the file can be downloaded without
+// filling the disk.
+func fitsOnDisk(file *torrent.File) bool {
+	remaining := file.Length() - completedBytes(file)
+	if remaining <= 0 {
+		return true
+	}
+	free := torrstor.FreeSpace(settings.BTsets.TorrentsSavePath)
+	if free >= 0 && free-remaining < diskFreeReserve {
+		log.TLogln("Download skipped: not enough free disk for", file.DisplayPath(),
+			"need:", utils2.Format(float64(remaining)), "free:", utils2.Format(float64(free)))
+		return false
+	}
+	return true
 }
 
 // StopDownload cancels a queued or running download. Downloaded data is kept.

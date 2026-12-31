@@ -209,7 +209,7 @@
     "PreloadSizeMB": "Pre-cache on add (MB per file)",
     "PreloadSizeMBDesc": "When a torrent is added, cache the first N MB of each large file (>50 MB) to disk immediately. 0 — disabled.",
     "AutoDownload": "Download fully when opened",
-    "AutoDownloadDesc": "When a file is opened in a player, start downloading the entire file to disk in the background.",
+    "AutoDownloadDesc": "When a file is opened in a player, download the entire file to disk in the background, then the following episodes one by one.",
     "ProMode": "PRO mode",
     "ProxyHosts": "Proxy host list",
     "ProxyHostsHint": "Enter domains separated by commas. Masks are supported, e.g.: *themoviedb.org, *tmdb.org, rutor.info",
