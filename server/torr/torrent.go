@@ -116,6 +116,8 @@ func NewTorrent(spec *torrent.TorrentSpec, bt *BTServer) (*Torrent, error) {
 		torr.KeepFiles = db.KeepFiles
 	}
 
+	addHomePeers(goTorrent)
+
 	go torr.watch()
 
 	bt.torrents[spec.InfoHash] = torr

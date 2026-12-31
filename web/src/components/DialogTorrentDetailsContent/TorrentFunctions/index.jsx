@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { memo } from 'react'
-import { playlistTorrHost, torrentsHost, viewedHost } from 'utils/Hosts'
+import { peersHost, playlistTorrHost, torrentsHost, viewedHost } from 'utils/Hosts'
 import { CopyToClipboard } from 'react-copy-to-clipboard'
 import { Button } from '@material-ui/core'
 import ptt from 'parse-torrent-title'
@@ -19,6 +19,19 @@ const TorrentFunctions = memo(
     const dropTorrent = () => axios.post(torrentsHost(), { action: 'drop', hash })
     const removeTorrentViews = () =>
       axios.post(viewedHost(), { action: 'rem', hash, file_index: -1 }).then(() => setViewedFileList())
+    // one list for all torrents, kept on the server
+    const editHomePeers = async () => {
+      const url = `${peersHost()}/home`
+      try {
+        const { data } = await axios.get(url)
+        // eslint-disable-next-line no-alert
+        const addresses = window.prompt(t('HomePeersPrompt'), data.join(', '))
+        if (addresses !== null) await axios.post(url, { addresses })
+      } catch (error) {
+        // eslint-disable-next-line no-alert
+        window.alert(error.response?.data || error.message)
+      }
+    }
     const fullPlaylistLink = `${playlistTorrHost()}/${encodeURIComponent(name || title || 'file')}.m3u?link=${hash}&m3u`
     const partialPlaylistLink = `${fullPlaylistLink}&fromlast`
     const magnet = `magnet:?xt=urn:btih:${hash}&dn=${encodeURIComponent(name || title)}`
@@ -63,6 +76,9 @@ const TorrentFunctions = memo(
           </Button>
           <Button onClick={() => dropTorrent()} variant='contained' color='primary' size='large'>
             {t('DropTorrent')}
+          </Button>
+          <Button onClick={editHomePeers} variant='contained' color='primary' size='large'>
+            {t('HomePeers')}
           </Button>
         </MainSectionButtonGroup>
         <SmallLabel mb={10}>{t('Info')}</SmallLabel>

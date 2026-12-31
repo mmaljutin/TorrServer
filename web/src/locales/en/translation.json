@@ -1,4 +1,6 @@
 {
+  "HomePeers": "Home peers",
+  "HomePeersPrompt": "Torrent clients at home, as IP:port, comma separated. They are added to every torrent.",
   "About": "About",
   "Actions": "Actions",
   "Add": "Add",

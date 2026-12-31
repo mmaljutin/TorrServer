@@ -75,6 +75,8 @@ func SetupRoute(route gin.IRouter) {
 
 	// Connected peers of one torrent
 	authorized.GET("/peers", peers)
+	authorized.GET("/peers/home", homePeers)
+	authorized.POST("/peers/home", setHomePeers)
 
 	// Downloaded data on disk
 	authorized.GET("/ondisk", onDisk)

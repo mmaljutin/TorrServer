@@ -15,8 +15,8 @@ import { getPeerString, humanizeSize, humanizeSpeed } from 'utils/Utils'
 import { useTranslation } from 'react-i18next'
 import { GETTING_INFO, IN_DB, CLOSED, PRELOAD, WORKING } from 'torrentStates'
 import { TORRENT_CATEGORIES } from 'components/categories'
-
 import PeersTooltip from 'components/PeersTooltip'
+
 import StatisticsField from '../StatisticsField'
 import useGetWidgetColors from './useGetWidgetColors'
 
