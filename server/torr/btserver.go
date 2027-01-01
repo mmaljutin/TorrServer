@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"server/proxy"
 	"sync"
+	"time"
 
 	"github.com/anacrolix/publicip"
 	"github.com/anacrolix/torrent"
@@ -21,6 +22,8 @@ import (
 	"server/torr/utils"
 	"server/version"
 )
+
+const connectAttempts = 30
 
 type BTServer struct {
 	config *torrent.ClientConfig
@@ -64,8 +67,20 @@ func (bt *BTServer) Connect() error {
 	bt.mu.Lock()
 	defer bt.mu.Unlock()
 	var err error
-	bt.configure(context.TODO())
-	bt.client, err = torrent.NewClient(bt.config)
+	// Right after Disconnect the listen port can still be busy. Without a retry
+	// the server stays without a client until it is restarted.
+	for attempt := 1; ; attempt++ {
+		bt.configure(context.TODO())
+		bt.client, err = torrent.NewClient(bt.config)
+		if err == nil || attempt == connectAttempts {
+			break
+		}
+		log.Println("BT client not started, retrying:", err)
+		time.Sleep(time.Second)
+	}
+	if err != nil {
+		log.Println("BT client not started:", err)
+	}
 	bt.torrents = make(map[metainfo.Hash]*Torrent)
 	InitApiHelper(bt)
 
