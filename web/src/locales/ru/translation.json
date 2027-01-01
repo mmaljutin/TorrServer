@@ -73,6 +73,7 @@
   "Downloading": "Качается",
   "PartlyDownloaded": "Скачана частично",
   "NotDownloaded": "Не скачана",
+  "NotEnoughSpace": "Не хватает места для скачивания: нужно {{need}}, свободно {{free}}",
   "MBperSec": "МБ/с",
   "MinutesShort": "мин",
   "PeersOnly": "Пиры",

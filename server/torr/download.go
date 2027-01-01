@@ -40,6 +40,9 @@ type FileDownload struct {
 	Completed int64  `json:"completed"`
 	Length    int64  `json:"length"`
 	State     string `json:"state"`
+	// set only for an idle file that the disk has no room for
+	NeedSpace int64 `json:"need_space,omitempty"`
+	FreeSpace int64 `json:"free_space,omitempty"`
 }
 
 // DownloadFileByIndex downloads the entire file at the given index to disk and
@@ -163,16 +166,19 @@ func (t *Torrent) DownloadFrom(index int) {
 // filling the disk.
 func fitsOnDisk(file *torrent.File) bool {
 	remaining := file.Length() - completedBytes(file)
-	if remaining <= 0 {
-		return true
-	}
 	free := torrstor.FreeSpace(settings.BTsets.TorrentsSavePath)
-	if free >= 0 && free-remaining < diskFreeReserve {
+	if lacksSpace(remaining, free) {
 		log.TLogln("Download skipped: not enough free disk for", file.DisplayPath(),
 			"need:", utils2.Format(float64(remaining)), "free:", utils2.Format(float64(free)))
 		return false
 	}
 	return true
+}
+
+// lacksSpace reports whether downloading the remaining bytes would leave less
+// than the reserve free. A negative free means it is unknown.
+func lacksSpace(remaining, free int64) bool {
+	return remaining > 0 && free >= 0 && free-remaining < diskFreeReserve
 }
 
 // StopDownload cancels a queued or running download. Downloaded data is kept.
@@ -201,6 +207,7 @@ func (t *Torrent) DownloadStates() []FileDownload {
 	for _, f := range t.Files() {
 		files[f.Path()] = f
 	}
+	free := torrstor.FreeSpace(settings.BTsets.TorrentsSavePath)
 	for _, st := range t.Status().FileStats {
 		file := files[st.Path]
 		if file == nil {
@@ -214,6 +221,9 @@ func (t *Torrent) DownloadStates() []FileDownload {
 			if job.(*downloadJob).running.Load() {
 				item.State = DownloadRunning
 			}
+		} else if remaining := item.Length - item.Completed; lacksSpace(remaining, free) {
+			item.NeedSpace = remaining + diskFreeReserve
+			item.FreeSpace = free
 		}
 		list = append(list, item)
 	}

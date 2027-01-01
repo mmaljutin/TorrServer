@@ -29,6 +29,7 @@ const Table = memo(
       return (
         <Button
           onClick={() => (active ? stopDownload(fileId) : startDownload(fileId))}
+          disabled={!!downloads[fileId]?.need_space}
           variant={active ? 'contained' : 'outlined'}
           color={active ? 'secondary' : 'primary'}
           size='small'
@@ -40,7 +41,7 @@ const Table = memo(
     const downloadStatus = fileId => {
       const file = downloads[fileId]
       if (!file) return null
-      const { state, completed, length } = file
+      const { state, completed, length, need_space: needSpace, free_space: freeSpace } = file
       const percent = length > 0 ? Math.floor((completed / length) * 100) : 0
       let text
       if (state === 'done') text = `✓ ${t('OnDisk')}`
@@ -52,7 +53,16 @@ const Table = memo(
           text += ` · ${(speed / 1e6).toFixed(1)} ${t('MBperSec')} · ~${minutes} ${t('MinutesShort')}`
         }
       } else text = percent > 0 ? `${t('PartlyDownloaded')} ${percent}%` : t('NotDownloaded')
-      return <div style={{ fontSize: '0.85em', fontWeight: 700, marginTop: 2 }}>{text}</div>
+      return (
+        <div style={{ fontSize: '0.85em', fontWeight: 700, marginTop: 2 }}>
+          {text}
+          {needSpace > 0 && (
+            <div style={{ color: '#e53935' }}>
+              {t('NotEnoughSpace', { need: humanizeSize(needSpace), free: humanizeSize(freeSpace) || `0 ${t('B')}` })}
+            </div>
+          )}
+        </div>
+      )
     }
     const getFileLink = (path, id) =>
       `${streamHost()}/${encodeURIComponent(path.split('\\').pop().split('/').pop())}?link=${hash}&index=${id}&play`

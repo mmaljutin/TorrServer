@@ -73,6 +73,7 @@
   "Downloading": "Downloading",
   "PartlyDownloaded": "Partly downloaded",
   "NotDownloaded": "Not downloaded",
+  "NotEnoughSpace": "Not enough disk space to download: {{need}} needed, {{free}} free",
   "MBperSec": "MB/s",
   "MinutesShort": "min",
   "PeersOnly": "Peers",
