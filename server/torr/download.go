@@ -3,7 +3,6 @@ package torr
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,6 +20,10 @@ import (
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"
 )
+
+// downloadWindow is how much of a file is asked for at once. A piece that is
+// slow to arrive keeps its place in the window while the others move on.
+const downloadWindow = 256 << 20
 
 const (
 	DownloadIdle    = "idle"
@@ -108,19 +111,17 @@ func (t *Torrent) DownloadFileByIndex(index int) {
 	t.AddExpiredTime(time.Hour * 24)
 	log.TLogln("Download start:", file.DisplayPath(), hash)
 
-	// Walk the file sequentially via a reader instead of file.Download(), which
-	// marks every piece Normal priority at once and lets anacrolix pull them
-	// out of order ("seek thrashing" on HDD storage).
-	reader := file.NewReader()
-	if reader == nil {
-		log.TLogln("Download: null reader for", file.DisplayPath())
-		return
-	}
-	defer reader.Close()
-	reader.SetResponsive()
-	reader.SetReadahead(t.Info().PieceLength * 4)
+	// Ask for a window of unfinished pieces and let it slide as they complete.
+	// file.Download() would mark every piece at once ("seek thrashing" on HDD
+	// storage). A reader walking the file is not used either: it reads again
+	// everything that is on disk already, and one slow piece stops it and with it
+	// the whole download.
+	first := int(file.Offset() / t.Info().PieceLength)
+	limit := max(int(downloadWindow/t.Info().PieceLength), 4)
+	wanted := map[int]bool{}
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
 
-	tmp := make([]byte, 32768)
 	for {
 		t.muTorrent.Lock()
 		closed = t.Stat == state.TorrentClosed
@@ -131,17 +132,53 @@ func (t *Torrent) DownloadFileByIndex(index int) {
 			return
 		}
 
-		if _, err := reader.ReadContext(ctx, tmp); err != nil {
-			if err == io.EOF {
-				break
+		missing := missingPieces(file.State(), limit)
+		if len(missing) == 0 {
+			break
+		}
+		for n, i := range missing {
+			piece := first + i
+			if wanted[piece] {
+				continue
 			}
-			log.TLogln("Download stopped:", err, file.DisplayPath())
+			// the start of the window first, it is what a player reaches next
+			priority := torrent.PiecePriorityNormal
+			if n < 4 {
+				priority = torrent.PiecePriorityHigh
+			}
+			t.Torrent.Piece(piece).SetPriority(priority)
+			wanted[piece] = true
+		}
+
+		select {
+		case <-ctx.Done():
+			// stopped by the user: take the request back
+			for piece := range wanted {
+				t.Torrent.Piece(piece).SetPriority(torrent.PiecePriorityNone)
+			}
+			log.TLogln("Download stopped:", ctx.Err(), file.DisplayPath())
 			return
+		case <-ticker.C:
 		}
 	}
 
 	setPending(hash, index, false)
 	log.TLogln("Download complete:", file.DisplayPath(), hash)
+}
+
+// missingPieces returns up to limit unfinished pieces of a file, numbered from
+// the file's first piece.
+func missingPieces(states []torrent.FilePieceState, limit int) []int {
+	missing := []int{}
+	for i, ps := range states {
+		if len(missing) == limit {
+			break
+		}
+		if !ps.Complete {
+			missing = append(missing, i)
+		}
+	}
+	return missing
 }
 
 // DownloadFrom downloads the opened file and queues the video files that follow
